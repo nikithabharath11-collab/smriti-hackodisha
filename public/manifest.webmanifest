@@ -1,0 +1,17 @@
+{
+  "name": "Smriti — Family Voice & Memory Vault",
+  "short_name": "Smriti",
+  "description": "Record your elders' stories in their own voice and language, and pass them on.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF6F0",
+  "theme_color": "#B84A27",
+  "lang": "en",
+  "categories": ["lifestyle", "education", "social"],
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
