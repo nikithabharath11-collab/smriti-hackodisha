@@ -1,5 +1,5 @@
 // Smriti service worker: offline-ready app shell (network-first for pages, cache-first for assets).
-const CACHE = 'smriti-v1';
+const CACHE = 'smriti-v2';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (e) => {
@@ -16,7 +16,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // never cache API calls (Sarvam/Gemini)
+  if (url.origin !== self.location.origin) return; // never cache Gemini, Prune, or Sarvam
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/.netlify/')) return;
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then((res) => {
       const copy = res.clone();

@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Memory, Settings, UiLang } from '../lib/types';
 import { askGrandma, type SearchHit } from '../lib/search';
 import { langNative, t } from '../lib/i18n';
 import { useAudioUrl } from './useAudioUrl';
 
-const EXAMPLES = ['Pakhala recipe', 'monsoon', 'wedding', 'Bengaluru', 'Cuttack', 'train journey', 'lullaby', 'advice'];
+const EXAMPLES = ['Pakhala recipe', 'monsoon', 'Kui lullaby', 'Ho harvest', 'train journey', 'advice'];
 
-export default function AskGrandma({ lang, memories, settings, onOpen, onEmbedded }: { lang: UiLang; memories: Memory[]; settings: Settings; onOpen: (id: string) => void; onEmbedded: (m: Memory[]) => void }) {
+export default function AskGrandma({ lang, memories, settings, onOpen, onEmbedded, seed, seedKey = 0 }: {
+  lang: UiLang; memories: Memory[]; settings: Settings; onOpen: (id: string) => void; onEmbedded: (m: Memory[]) => void; seed?: string; seedKey?: number;
+}) {
   const [q, setQ] = useState('');
   const [res, setRes] = useState<{ hits: SearchHit[]; mode: string; note?: string; q: string }>();
   const [busy, setBusy] = useState(false);
@@ -18,6 +20,12 @@ export default function AskGrandma({ lang, memories, settings, onOpen, onEmbedde
     setRes({ ...r, q: query });
     setBusy(false);
   }
+
+  useEffect(() => {
+    if (seedKey && seed) void run(seed);
+    // The tour hands a fresh seedKey each time it wants this question asked.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seedKey]);
 
   return (
     <div className="space-y-4">
@@ -35,7 +43,7 @@ export default function AskGrandma({ lang, memories, settings, onOpen, onEmbedde
 
       {res && (
         <section className="space-y-3">
-          <p className="text-sm text-ink/60">{res.mode === 'semantic' ? 'Semantic search with Gemini embeddings' : 'On-device multilingual search'} · retrieval only{res.note ? ` · ${res.note}` : ''}</p>
+          <p className="text-sm text-ink/60">{res.mode === 'semantic' ? (settings.provider === 'direct' ? 'Semantic search with Gemini embeddings' : 'Semantic search through the AI gateway') : 'On-device multilingual search'} · retrieval only{res.note ? ` · ${res.note}` : ''}</p>
           {res.hits.length === 0 ? (
             <div className="rounded-3xl bg-white/80 p-6 text-lg shadow-card">
               No family recording answers “{res.q}” yet. Smriti won't guess — <b>ask an elder and record their answer</b>, and it will be here forever.

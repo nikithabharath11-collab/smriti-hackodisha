@@ -1,14 +1,30 @@
 import { useMemo, useState } from 'react';
-import type { Generation, Memory, MemoryLang, UiLang } from '../lib/types';
+import type { Generation, GlossaryEntry, Memory, MemoryLang, UiLang } from '../lib/types';
 import { MEMORY_LANGS, t } from '../lib/i18n';
 import { isLocked } from '../lib/util';
 import SceneArt, { pickScene } from './SceneArt';
 import { MemoryBadges } from './Badges';
+import Timeline from './Timeline';
+import VaultTransfer from './VaultTransfer';
+import type { ImportResult } from '../lib/vaultFile';
+
+export type VaultView = 'cards' | 'timeline';
 
 type GenF = Generation | 'all';
 type LangF = MemoryLang | 'all';
 
-export default function Vault({ lang, memories, onOpen, onRecord }: { lang: UiLang; memories: Memory[]; onOpen: (id: string) => void; onRecord: () => void }) {
+export default function Vault({ lang, memories, glossary, familyName, view, onView, onOpen, onRecord, onKeeper, onImported }: {
+  lang: UiLang;
+  memories: Memory[];
+  glossary: GlossaryEntry[];
+  familyName: string;
+  view: VaultView;
+  onView: (view: VaultView) => void;
+  onOpen: (id: string) => void;
+  onRecord: () => void;
+  onKeeper: () => void;
+  onImported: (result: ImportResult) => void;
+}) {
   const [gen, setGen] = useState<GenF>('all');
   const [ml, setMl] = useState<LangF>('all');
   const [capsules, setCapsules] = useState(false);
@@ -24,13 +40,20 @@ export default function Vault({ lang, memories, onOpen, onRecord }: { lang: UiLa
         <b>{own}</b> real {own === 1 ? 'memory' : 'memories'} recorded · cards marked <b>Sample memory</b> are demo stories to show how Smriti works.{' '}
         <button onClick={onRecord} className="font-bold text-sindoor underline">Record a real one →</button>
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button onClick={() => onView('cards')} className={`min-h-[44px] rounded-full px-4 text-base font-semibold ${view === 'cards' ? 'bg-sindoor text-parchment' : 'bg-white ring-1 ring-ink/15'}`}>Cards</button>
+        <button onClick={() => onView('timeline')} className={`min-h-[44px] rounded-full px-4 text-base font-semibold ${view === 'timeline' ? 'bg-sindoor text-parchment' : 'bg-white ring-1 ring-ink/15'}`}>Family timeline</button>
+        <button onClick={onKeeper} className="min-h-[44px] rounded-full bg-moss px-4 text-base font-semibold text-parchment">🪶 Language Keeper</button>
+      </div>
+      <VaultTransfer compact memories={memories} glossary={glossary} familyName={familyName} onImported={onImported} />
       <div className="space-y-2">
         <Chips value={gen} onChange={setGen} options={[['all', 'All generations'], ['grandparents', t(lang, 'grandparents')], ['parents', t(lang, 'parents')], ['youth', t(lang, 'youth')]]} />
         <Chips value={ml} onChange={setMl} options={[['all', 'All languages'], ...MEMORY_LANGS.map((l) => [l.code, l.keeper ? `🪶 ${l.native}` : l.native] as [LangF, string])]} />
         <button onClick={() => setCapsules((c) => !c)} className={`min-h-[44px] rounded-full px-4 text-base font-semibold ${capsules ? 'bg-ink text-parchment' : 'bg-white ring-1 ring-ink/15'}`}>⏳ Time capsules only</button>
       </div>
-      {list.length === 0 && <p className="rounded-2xl bg-white/70 p-6 text-center text-lg">No memories match these filters yet.</p>}
-      <div className="grid gap-4 sm:grid-cols-2">
+      {view === 'timeline' && <Timeline lang={lang} memories={list} onOpen={onOpen} />}
+      {view === 'cards' && list.length === 0 && <p className="rounded-2xl bg-white/70 p-6 text-center text-lg">No memories match these filters yet.</p>}
+      {view === 'cards' && <div className="grid gap-4 sm:grid-cols-2">
         {list.map((m) => {
           const locked = isLocked(m);
           return (
@@ -42,13 +65,14 @@ export default function Vault({ lang, memories, onOpen, onRecord }: { lang: UiLa
               <div className="space-y-2 p-4">
                 <MemoryBadges m={m} />
                 <h3 className="font-serif text-xl font-bold leading-snug">{m.title}</h3>
+                {glossary.some((g) => g.memoryId === m.id) && <p className="text-xs font-semibold text-moss">{glossary.filter((g) => g.memoryId === m.id).length} words kept</p>}
                 <p className="text-base text-ink/70">{m.speaker} · {t(lang, m.generation)}{m.place ? ` · ${m.place}` : ''}</p>
                 {!locked && <p className="line-clamp-2 text-base text-ink/80">{m.translation || m.transcript}</p>}
               </div>
             </button>
           );
         })}
-      </div>
+      </div>}
     </div>
   );
 }

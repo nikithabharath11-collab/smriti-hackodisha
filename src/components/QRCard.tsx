@@ -2,13 +2,19 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import type { Memory } from '../lib/types';
 import { langNative } from '../lib/i18n';
-import { memoryUrl } from '../lib/util';
+import { publishShare, type PublishedShare } from '../lib/shareClient';
 
-export function useQr(id: string, width = 480) {
+export function useQr(text: string | undefined, width = 640) {
   const [src, setSrc] = useState<string>();
   useEffect(() => {
-    QRCode.toDataURL(memoryUrl(id), { width, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1E2436', light: '#FAF6F0' } }).then(setSrc);
-  }, [id, width]);
+    if (!text) { setSrc(undefined); return; }
+    let alive = true;
+    const ecc: 'L' | 'M' = text.length > 900 ? 'L' : 'M';
+    QRCode.toDataURL(text, { width, margin: 1, errorCorrectionLevel: ecc, color: { dark: '#1E2436', light: '#FAF6F0' } })
+      .then((url) => { if (alive) setSrc(url); })
+      .catch(() => { if (alive) setSrc(undefined); });
+    return () => { alive = false; };
+  }, [text, width]);
   return src;
 }
 
@@ -45,23 +51,37 @@ function wrap(g: CanvasRenderingContext2D, text: string, x: number, y: number, m
 }
 
 export default function QRCard({ m, onClose }: { m: Memory; onClose: () => void }) {
-  const qr = useQr(m.id);
+  const [link, setLink] = useState<PublishedShare>();
+  useEffect(() => {
+    let alive = true;
+    publishShare(m).then((published) => { if (alive) setLink(published); });
+    return () => { alive = false; };
+  }, [m]);
+  const qr = useQr(link?.url);
   const print = () => { document.body.classList.add('print-qr'); window.print(); setTimeout(() => document.body.classList.remove('print-qr'), 500); };
+  const hostLine = link ? link.url.replace(/^https?:\/\//, '').split('#')[0] : 'Preparing a cross-device link…';
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
       <div className="mx-auto max-w-md">
         <div id="qr-print" className="rounded-[28px] border-[10px] border-sindoor bg-parchment p-6 text-center shadow-2xl">
           <div className="rounded-2xl border-2 border-saffron p-5">
             <p className="text-sm font-bold uppercase tracking-[0.25em] text-sindoor">Smriti · Heirloom memory tag</p>
-            {qr ? <img src={qr} alt={`QR code linking to ${m.title}`} className="mx-auto my-4 w-64" /> : <div className="mx-auto my-4 h-64 w-64 animate-pulse rounded-xl bg-sand" />}
+            {qr ? <img src={qr} alt={`QR code linking to ${m.title}`} className="mx-auto my-4 w-72 max-w-full" /> : <div className="mx-auto my-4 h-72 w-72 max-w-full animate-pulse rounded-xl bg-sand" />}
             <h3 className="font-serif text-2xl font-bold leading-tight">{m.title}</h3>
             <p className="mt-1 text-lg">{m.speaker} · {langNative(m.language)}</p>
             <p className="mt-2 font-serif italic text-sindoor">Scan to hear this story in their own voice</p>
             <p className="mt-2 text-xs font-bold uppercase tracking-wider text-moss">Real voice only — no voice cloning</p>
-            <p className="mt-2 break-all text-[11px] text-ink/50">{window.location.host}/?memory={m.id}</p>
+            <p className="mt-2 break-all text-[11px] text-ink/50">{hostLine}</p>
           </div>
         </div>
-        <p className="mt-3 text-center text-sm text-parchment/90">Tape it onto the brass lamp, the recipe book or the photo album. Anyone who scans it opens this memory directly.</p>
+        <p className="mt-3 text-center text-sm text-parchment/90">
+          {link?.mode === 'vault'
+            ? 'Anyone who scans this — even on another phone — opens the storybook. The words travel inside the code, and the recording and photo load from the family share.'
+            : link?.mode === 'pocket'
+              ? 'Pocket card: the words are inside the QR itself, so another phone can open the story and hear a voice preview with no account and no server.'
+              : 'Building a link another phone can open…'}
+          {' '}Tape it onto the brass lamp, the recipe book, or the photo album.
+        </p>
         <div className="no-print mt-3 grid grid-cols-3 gap-2">
           <button disabled={!qr} onClick={() => qr && downloadCard(m, qr)} className="min-h-[52px] rounded-2xl bg-saffron font-bold text-ink">⬇ PNG</button>
           <button onClick={print} className="min-h-[52px] rounded-2xl bg-parchment font-bold text-ink">🖨 Print</button>

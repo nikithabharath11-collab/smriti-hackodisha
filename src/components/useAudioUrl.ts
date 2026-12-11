@@ -9,12 +9,16 @@ export function useAudioUrl(m: Memory | undefined) {
     let u: string | undefined;
     let alive = true;
     setUrl(undefined);
+    if (m?.audioDataUrl) {
+      setUrl(m.audioDataUrl);
+      return () => { alive = false; };
+    }
     if (m?.hasAudio) {
       getAudio(m.id).then((b) => {
         if (b && alive) { u = URL.createObjectURL(b); setUrl(u); }
       });
     }
     return () => { alive = false; if (u) URL.revokeObjectURL(u); };
-  }, [m?.id, m?.hasAudio]);
+  }, [m?.id, m?.hasAudio, m?.audioDataUrl]);
   return url;
 }

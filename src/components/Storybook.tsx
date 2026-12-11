@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Memory } from '../lib/types';
+import type { GlossaryEntry, Memory } from '../lib/types';
 import { BCP47, langLabel, langNative } from '../lib/i18n';
 import { countdown, isLocked, sentences } from '../lib/util';
+import { newId } from '../lib/db';
+import { sanitizeGlossary } from '../lib/validate';
 import SceneArt, { pickScene } from './SceneArt';
 import { MemoryBadges, RealVoiceBadge } from './Badges';
 import { useAudioUrl } from './useAudioUrl';
+import { WordForm, wordsForMemory } from './LanguageKeeper';
 
 interface Scene { orig: string; en: string; art: string }
 
@@ -21,13 +24,22 @@ function buildScenes(m: Memory): Scene[] {
   }).filter((s) => s.orig || s.en);
 }
 
-export default function Storybook({ m, onClose, onQr, onDelete }: { m: Memory; onClose: () => void; onQr: () => void; onDelete?: () => void }) {
+export default function Storybook({ m, onClose, onQr, onDelete, glossary = [], onAddWord, shared }: {
+  m: Memory;
+  onClose: () => void;
+  onQr: () => void;
+  onDelete?: () => void;
+  glossary?: GlossaryEntry[];
+  onAddWord?: (entry: GlossaryEntry) => void;
+  shared?: { mode: 'vault' | 'pocket'; onKeep?: () => void; kept: boolean };
+}) {
   const scenes = useMemo(() => buildScenes(m), [m]);
   const [active, setActive] = useState(0);
   const [demoPlaying, setDemoPlaying] = useState(false);
   const audioUrl = useAudioUrl(m);
   const audio = useRef<HTMLAudioElement>(null);
   const locked = isLocked(m);
+  const keptWords = wordsForMemory(glossary, m.id);
 
   useEffect(() => () => window.speechSynthesis?.cancel(), []);
   useEffect(() => {
@@ -73,6 +85,21 @@ export default function Storybook({ m, onClose, onQr, onDelete }: { m: Memory; o
           <button onClick={onClose} className="h-12 w-12 shrink-0 rounded-full bg-ink text-2xl text-parchment" aria-label="Close">×</button>
         </header>
 
+        {shared && (
+          <div className="border-b border-saffron/30 bg-saffron/10 px-5 py-3 text-sm">
+            <p>
+              {shared.mode === 'vault'
+                ? 'Opened from a family share. The words came with the QR, and the recording or photo loaded with the link.'
+                : 'Pocket card from a QR code. These are the real words. The voice preview is this phone reading them aloud — never a cloned voice.'}
+            </p>
+            {shared.onKeep && (
+              <button onClick={shared.onKeep} disabled={shared.kept} className="mt-2 min-h-[44px] rounded-xl bg-ink px-4 font-bold text-parchment disabled:opacity-60">
+                {shared.kept ? 'Already in this vault' : 'Keep in this vault'}
+              </button>
+            )}
+          </div>
+        )}
+
         {locked ? (
           <div className="p-10 text-center">
             <div className="mx-auto mb-4 flex h-28 w-28 items-center justify-center rounded-full bg-ink text-5xl">🔒</div>
@@ -112,6 +139,28 @@ export default function Storybook({ m, onClose, onQr, onDelete }: { m: Memory; o
                 </li>
               ))}
             </ol>
+            {onAddWord && (
+              <div className="space-y-3 px-5 pb-2">
+                {keptWords.length > 0 && (
+                  <ul className="flex flex-wrap gap-2">
+                    {keptWords.map((g) => (
+                      <li key={g.id} className="rounded-2xl bg-white px-3 py-2 text-sm shadow-card ring-1 ring-ink/5">
+                        <span className="font-sans text-base font-bold" lang={g.language}>{g.word}</span>
+                        {g.phonetic && <span className="text-sindoor"> · {g.phonetic}</span>}
+                        <span className="block text-ink/70">{g.meaning}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <WordForm fixedLanguage={m.language} onAdd={(draft) => {
+                  const entry = sanitizeGlossary({ ...draft, id: newId(), memoryId: m.id, speaker: m.speaker });
+                  if (!entry) return false;
+                  if (glossary.some((g) => g.memoryId === m.id && g.language === entry.language && g.word.toLowerCase() === entry.word.toLowerCase())) return false;
+                  onAddWord(entry);
+                  return true;
+                }} />
+              </div>
+            )}
           </>
         )}
         <footer className="flex flex-wrap gap-2 border-t border-ink/10 p-5">

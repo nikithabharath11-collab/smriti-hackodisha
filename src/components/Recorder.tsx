@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Generation, Memory, MemoryLang, Settings, UiLang } from '../lib/types';
 import { BCP47, MEMORY_LANGS, PROMPTS, TOPICS, TOPIC_LABEL, t, type TopicKey } from '../lib/i18n';
-import { followUps, sarvamTranscribe, translateToEnglish } from '../lib/ai';
+import { canTrySarvam, canTryText, followUps, sarvamTranscribe, translateToEnglish } from '../lib/ai';
 import { newId, saveAudio } from '../lib/db';
 import { fileToDataUrl, fmtTime } from '../lib/util';
 
@@ -159,14 +159,14 @@ export default function Recorder({ lang, settings, onSaved }: { lang: UiLang; se
     setBusy('fups');
     const r = await followUps(transcript || title || question, lang, settings);
     setFups(r.questions);
-    setFupSource(r.source === 'gemini' ? 'Gemini' : 'Built-in interviewer');
+    setFupSource(r.source === 'prune' ? 'Prune' : r.source === 'gemini' ? 'Gemini' : 'Built-in interviewer');
     if (r.note) setInfo(r.note);
     setBusy(undefined);
   }
 
   async function runSarvam() {
     if (!blob) return;
-    if (!settings.sarvamKey) { setInfo('Add a free Sarvam AI key in Settings to auto-transcribe Odia, Hindi, Kannada & English. You can also type the transcript.'); return; }
+    if (!canTrySarvam(settings)) { setInfo('Choose Server Proxy, or add a Sarvam key under Direct keys, to auto-transcribe. You can also type the transcript.'); return; }
     if (recLang === 'kui' || recLang === 'ho') { setInfo('Sarvam does not support Kui/Ho yet — please type the transcript by hand. That is exactly why Language Keeper matters.'); return; }
     setBusy('sarvam'); setInfo(undefined);
     try {
@@ -180,7 +180,7 @@ export default function Recorder({ lang, settings, onSaved }: { lang: UiLang; se
   }
 
   async function runTranslate() {
-    if (!settings.geminiKey) { setInfo('Add a free Gemini key in Settings to auto-translate, or type the English translation.'); return; }
+    if (!canTryText(settings)) { setInfo('Choose Server Proxy, a Prune key, or a Gemini key to translate — or type the English yourself.'); return; }
     setBusy('tr');
     try { setTranslation(await translateToEnglish(transcript, settings)); } catch (e) { setInfo(`Translation failed: ${(e as Error).message}`); }
     setBusy(undefined);
