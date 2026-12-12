@@ -1,35 +1,43 @@
+import Icon from './Icons';
+
 const DISMISS = 'smriti.tourDismissed';
 
 export function tourDismissed() {
   return localStorage.getItem(DISMISS) === '1';
 }
 
-export default function JudgeTour({ onOdia, onKui, onAsk, onTimeline, onQr, onDismiss }: {
+const STOPS: { n: string; label: string; key: 'onOdia' | 'onKui' | 'onAsk' | 'onTimeline' | 'onQr' }[] = [
+  { n: '01', label: 'Odia storybook', key: 'onOdia' },
+  { n: '02', label: 'Kui lullaby', key: 'onKui' },
+  { n: '03', label: 'Ask Grandma', key: 'onAsk' },
+  { n: '04', label: 'Family timeline', key: 'onTimeline' },
+  { n: '05', label: 'Shareable QR', key: 'onQr' },
+];
+
+export default function JudgeTour(props: {
   onOdia: () => void; onKui: () => void; onAsk: () => void; onTimeline: () => void; onQr: () => void; onDismiss: () => void;
 }) {
   return (
-    <section className="no-print rounded-3xl bg-ink p-4 text-parchment shadow-card sm:p-5" aria-label="Judge quick start">
-      <div className="flex items-start justify-between gap-3">
+    <section className="no-print border border-rule border-l-4 border-l-brass bg-paper" aria-label="Judge quick start">
+      <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-saffron">HackOdisha · zero setup</p>
-          <h2 className="mt-1 font-serif text-2xl font-bold leading-tight">A one-minute tour of Smriti</h2>
-          <p className="mt-1 text-sm text-parchment/75">No keys, no account. These five jumps use the sample family already on this phone.</p>
+          <p className="kicker">Index / guided tour</p>
+          <h2 className="font-serif text-xl font-bold leading-tight">Five stops. No account.</h2>
         </div>
-        <button onClick={onDismiss} className="h-11 w-11 shrink-0 rounded-full bg-parchment/10 text-2xl" aria-label="Dismiss quick start">×</button>
+        <button onClick={props.onDismiss} className="flex h-11 w-11 items-center justify-center border border-rule text-ink" aria-label="Dismiss quick start"><Icon name="close" /></button>
       </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Jump onClick={onOdia}>▶ Odia storybook</Jump>
-        <Jump onClick={onKui}>▶ Kui lullaby</Jump>
-        <Jump onClick={onAsk}>🔎 Ask Grandma</Jump>
-        <Jump onClick={onTimeline}>🕰 Family timeline</Jump>
-        <Jump onClick={onQr}>▦ Shareable QR</Jump>
-      </div>
+      <ol className="divide-y divide-rule">
+        {STOPS.map((stop) => (
+          <li key={stop.n}>
+            <button onClick={props[stop.key]} className="flex min-h-[48px] w-full items-baseline gap-4 px-4 py-2 text-left hover:bg-sand">
+              <span className="font-mono text-sm text-ink">{stop.n}</span>
+              <span className="font-serif text-lg">{stop.label}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
     </section>
   );
-}
-
-function Jump({ children, onClick }: { children: string; onClick: () => void }) {
-  return <button onClick={onClick} className="min-h-[44px] rounded-full bg-saffron px-4 text-sm font-bold text-ink">{children}</button>;
 }
 
 export function dismissTour() {

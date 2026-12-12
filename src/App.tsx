@@ -16,6 +16,7 @@ import SettingsModal from './components/SettingsModal';
 import LanguageKeeper from './components/LanguageKeeper';
 import JudgeTour, { dismissTour, reopenTour, tourDismissed } from './components/JudgeTour';
 import { PruneChip } from './components/PruneMeter';
+import Icon, { type IconName } from './components/Icons';
 
 type Tab = 'record' | 'vault' | 'ask' | 'memoir';
 const LANG_KEY = 'smriti.uiLang';
@@ -128,26 +129,27 @@ export default function App() {
   const open = localOpen ?? (guest && guest.memory.id === openId ? guest.memory : undefined);
   const shared = !localOpen && guest && guest.memory.id === openId ? guest : undefined;
   const qrMem = memories.find((m) => m.id === qrId) ?? (guest && guest.memory.id === qrId ? guest.memory : undefined);
-  const tabs: [Tab, string, string][] = [['record', '🎙', t(lang, 'record')], ['vault', '🏺', t(lang, 'vault')], ['ask', '🔎', t(lang, 'ask')], ['memoir', '📖', t(lang, 'memoir')]];
+  const tabs: [Tab, IconName, string][] = [['record', 'mic', t(lang, 'record')], ['vault', 'archive', t(lang, 'vault')], ['ask', 'search', t(lang, 'ask')], ['memoir', 'book', t(lang, 'memoir')]];
 
   return (
     <div className="min-h-screen pb-28">
-      <header className="no-print sticky top-0 z-30 border-b border-ink/10 bg-parchment/90 backdrop-blur">
+      <header className="no-print sticky top-0 z-30 border-b border-brass/50 bg-indigo text-khadi">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <img src="/icon.svg" alt="" className="h-10 w-10" />
+          <div className="flex items-center gap-3">
+            <img src="/icon.svg" alt="" className="h-10 w-10 border border-brass/70" />
             <div>
-              <h1 className="font-serif text-2xl font-bold leading-none text-sindoor">Smriti</h1>
-              <p className="hidden text-xs text-ink/60 sm:block">{t(lang, 'tagline')}</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-brass">Family archive</p>
+              <h1 className="font-serif text-2xl font-bold leading-none text-white">Smriti</h1>
+              <p className="hidden text-xs text-khadi/75 sm:block">{t(lang, 'tagline')}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <PruneChip />
-            <button onClick={() => setShowKeeper(true)} aria-label="Language Keeper" className="h-11 w-11 rounded-xl bg-moss text-xl text-parchment">🪶</button>
-            <select value={lang} onChange={(e) => setLang(e.target.value as UiLang)} aria-label="Language" className="min-h-[44px] max-w-[34vw] rounded-xl border border-ink/20 bg-white px-2 text-base font-semibold sm:max-w-none">
+            <button onClick={() => setShowKeeper(true)} aria-label="Language Keeper" className="flex h-11 w-11 items-center justify-center border border-khadi/30 text-khadi"><Icon name="leaf" /></button>
+            <select value={lang} onChange={(e) => setLang(e.target.value as UiLang)} aria-label="Language" className="min-h-[44px] max-w-[34vw] border border-khadi/30 bg-indigo px-2 text-base font-semibold text-white sm:max-w-none">
               {UI_LANGS.map((l) => <option key={l.code} value={l.code}>{l.native}</option>)}
             </select>
-            <button onClick={() => setShowSettings(true)} aria-label={t(lang, 'settings')} className="h-11 w-11 rounded-xl bg-ink text-xl text-parchment">⚙</button>
+            <button onClick={() => setShowSettings(true)} aria-label={t(lang, 'settings')} className="flex h-11 w-11 items-center justify-center border border-khadi/30 text-khadi"><Icon name="settings" /></button>
           </div>
         </div>
       </header>
@@ -173,11 +175,13 @@ export default function App() {
         {tab === 'memoir' && <Memoir memories={memories} familyName={settings.familyName} />}
       </main>
 
-      <nav className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-parchment/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+      <nav className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-khadi pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto grid max-w-3xl grid-cols-4">
           {tabs.map(([k, icon, label]) => (
-            <button key={k} onClick={() => setTab(k)} className={`flex min-h-[68px] flex-col items-center justify-center gap-0.5 text-sm font-semibold ${tab === k ? 'text-sindoor' : 'text-ink/60'}`} aria-current={tab === k}>
-              <span className={`text-2xl ${k === 'record' ? 'flex h-11 w-11 items-center justify-center rounded-full bg-sindoor text-parchment' : ''}`}>{icon}</span>
+            <button key={k} onClick={() => setTab(k)} className={`flex min-h-[68px] flex-col items-center justify-center gap-1 border-t-2 text-xs font-semibold uppercase tracking-wide ${tab === k ? 'border-clay text-ink' : 'border-transparent text-ink/70'}`} aria-current={tab === k}>
+              <span className={k === 'record' ? 'flex h-10 w-10 items-center justify-center rounded-full bg-clay text-white ring-2 ring-brass/80 ring-offset-2 ring-offset-khadi' : ''}>
+                <Icon name={icon} className="h-5 w-5" />
+              </span>
               <span className="leading-tight">{label}</span>
             </button>
           ))}
@@ -201,7 +205,7 @@ export default function App() {
           onImported={onImported}
           onReopenTour={() => { reopenTour(); setShowTour(true); setShowSettings(false); setTab('vault'); }} />
       )}
-      {toast && <div className="no-print fixed inset-x-4 bottom-24 z-50 mx-auto max-w-md rounded-2xl bg-ink p-4 text-center text-lg text-parchment shadow-2xl" role="status">{toast}</div>}
+      {toast && <div className="no-print fixed inset-x-4 bottom-24 z-50 mx-auto max-w-md border border-brass bg-indigo p-4 text-center text-lg text-white" role="status">{toast}</div>}
     </div>
   );
 }

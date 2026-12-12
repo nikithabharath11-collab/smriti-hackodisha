@@ -20,6 +20,29 @@ export function sentences(text: string): string[] {
 
 export const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+/** Two-digit archival timecode, e.g. 00:14. */
+export const timecode = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+const CATALOG: Record<string, string> = {
+  'sample-pakhala': 'SMR-01',
+  'sample-davara': 'SMR-02',
+  'sample-train': 'SMR-03',
+  'sample-capsule-2030': 'SMR-04',
+  'sample-kui-lullaby': 'SMR-05',
+  'sample-ho-mage': 'SMR-06',
+};
+
+/** Stable catalog stamp. Sample memories are SMR-01 … SMR-06; family recordings get a fixed SMR-1xx. */
+export function catalogNo(id: string) {
+  if (CATALOG[id]) return CATALOG[id];
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return `SMR-${((h >>> 0) % 800) + 100}`;
+}
+
+const SCRIPT: Record<string, string> = { en: 'EN', or: 'ଓ', hi: 'हि', kn: 'ಕ', kui: 'Kui', ho: 'Ho' };
+export const scriptMark = (lang: string) => SCRIPT[lang] ?? '';
+
 export const memoryUrl = (id: string) => `${window.location.origin}${window.location.pathname}?memory=${encodeURIComponent(id)}`;
 
 export function fileToDataUrl(file: File, maxSide = 1200): Promise<string> {

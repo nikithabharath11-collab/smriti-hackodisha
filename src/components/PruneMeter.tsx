@@ -21,7 +21,7 @@ export function PruneChip() {
   if (stats.lastVia !== 'prune' && stats.requests === 0) return null;
   const label = stats.tokensSaved > 0 ? `Prune · ${formatTokens(stats.tokensSaved)} saved` : 'Prune on';
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-moss/10 px-2.5 py-1 text-xs font-bold text-moss ring-1 ring-moss/30" title="Token savings from the Prune gateway">
+    <span className="inline-flex items-center gap-1 border border-brass/80 px-2 py-1 font-mono text-[10px] font-medium uppercase tracking-wide text-khadi" title="Token savings from the Prune gateway">
       {label}
     </span>
   );
@@ -31,10 +31,10 @@ export default function PruneMeter({ provider }: { provider: ProviderMode }) {
   const stats = usePruneStats();
   const active = stats.requests > 0;
   return (
-    <section className="rounded-2xl bg-moss/10 p-4 ring-1 ring-moss/25" aria-label="Prune efficiency">
+    <section className="border border-leaf/40 bg-leaf/10 p-4" aria-label="Prune efficiency">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="font-serif text-xl font-bold text-moss">Prune efficiency</h3>
-        <span className="text-xs font-bold uppercase tracking-wider text-moss/80">{active ? 'Live' : 'Standing by'}</span>
+        <h3 className="font-serif text-xl font-bold text-leaf">Prune efficiency</h3>
+        <span className="font-mono text-[11px] uppercase tracking-wider text-leaf">{active ? 'Live' : 'Standing by'}</span>
       </div>
       {active ? (
         <>
@@ -68,7 +68,7 @@ export default function PruneMeter({ provider }: { provider: ProviderMode }) {
 
 function Stat({ k, v }: { k: string; v: string }) {
   return (
-    <div className="rounded-xl bg-parchment/80 px-2 py-2">
+    <div className="border border-rule bg-paper px-2 py-2">
       <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink/50">{k}</dt>
       <dd className="font-serif text-xl font-bold text-ink">{v}</dd>
     </div>

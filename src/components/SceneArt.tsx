@@ -1,5 +1,5 @@
 /** Hand-drawn style SVG scene illustrations for the storybook (warm heirloom palette). */
-const C = { p: '#FAF6F0', s: '#B84A27', y: '#D9822B', i: '#1E2436', m: '#4F6B4A', d: '#F1E7D8' };
+const C = { p: '#F6F2EA', s: '#C24D2C', y: '#B8862D', i: '#16263B', m: '#245946', d: '#EFE9DC' };
 
 export const SCENE_KEYS = ['rain', 'kitchen', 'coffee', 'lamp', 'train', 'village', 'letter', 'moon'] as const;
 export type SceneKey = (typeof SCENE_KEYS)[number];

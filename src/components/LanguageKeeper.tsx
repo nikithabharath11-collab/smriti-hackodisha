@@ -4,6 +4,7 @@ import { keeperLanguages } from '../lib/glossary';
 import { langNative } from '../lib/i18n';
 import { newId } from '../lib/db';
 import { sanitizeGlossary } from '../lib/validate';
+import Icon from './Icons';
 
 export function preservationStats(memories: Memory[], glossary: GlossaryEntry[]) {
   const languages = new Set(memories.map((m) => m.language));
@@ -46,14 +47,14 @@ export default function LanguageKeeper({ memories, glossary, onOpen, onClose, on
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/70 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label="Language Keeper">
-      <div className="mx-auto max-w-3xl space-y-4 rounded-[28px] bg-parchment p-5 shadow-2xl sm:p-7">
-        <header className="flex items-start justify-between gap-3">
+      <div className="mx-auto max-w-3xl space-y-5 border border-rule bg-khadi p-5 sm:p-7">
+        <header className="flex items-start justify-between gap-3 border-b border-rule pb-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-sindoor">Odisha · Language Keeper</p>
+            <p className="kicker">Odisha · Language Keeper</p>
             <h2 className="font-serif text-3xl font-bold leading-tight">Words worth keeping</h2>
             <p className="mt-1 text-base text-ink/70">Odia, Kui, and Ho sit beside Hindi and Kannada. Endangered languages are kept in the elder’s real voice — never cloned, never guessed.</p>
           </div>
-          <button onClick={onClose} className="h-12 w-12 shrink-0 rounded-full bg-ink text-2xl text-parchment" aria-label="Close">×</button>
+          <button onClick={onClose} className="flex h-12 w-12 shrink-0 items-center justify-center border border-indigo bg-indigo text-white" aria-label="Close"><Icon name="close" /></button>
         </header>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -73,14 +74,15 @@ export default function LanguageKeeper({ memories, glossary, onOpen, onClose, on
             const count = memories.filter((m) => m.language === l.code).length;
             const kept = glossary.filter((g) => g.language === l.code).length;
             return (
-              <button key={l.code} onClick={() => setLang(l.code)} className={`rounded-2xl p-4 text-left ring-1 ${lang === l.code ? 'bg-white ring-sindoor' : 'bg-white/60 ring-ink/10'}`}>
+              <button key={l.code} onClick={() => setLang(l.code)} className={`relative overflow-hidden border p-4 text-left ${lang === l.code ? 'border-clay bg-paper' : 'border-rule bg-paper'}`}>
+                <span aria-hidden className="pointer-events-none absolute -right-1 -top-2 font-serif text-5xl text-ink/[0.06]">{l.native.slice(0, 2)}</span>
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-sans text-2xl font-bold" lang={l.code}>{l.native}</p>
-                  {l.endangered && <span className="rounded-full bg-sindoor px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-parchment">Endangered</span>}
+                  {l.endangered && <span className="bg-leaf px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-white">Endangered</span>}
                 </div>
                 <p className="text-sm font-semibold text-ink/70">{l.name}</p>
                 <p className="mt-1 text-sm leading-snug text-ink/75">{l.note}</p>
-                <p className="mt-2 text-xs font-bold text-moss">{count} {count === 1 ? 'memory' : 'memories'} · {kept} {kept === 1 ? 'word' : 'words'}</p>
+                <p className="mt-2 font-mono text-[11px] text-leaf">{count} {count === 1 ? 'memory' : 'memories'} · {kept} {kept === 1 ? 'word' : 'words'}</p>
               </button>
             );
           })}
@@ -90,26 +92,27 @@ export default function LanguageKeeper({ memories, glossary, onOpen, onClose, on
 
         <div className="flex gap-2 overflow-x-auto pb-1">
           <Chip on={lang === 'all'} onClick={() => setLang('all')}>All words</Chip>
-          {langs.map((l) => <Chip key={l.code} on={lang === l.code} onClick={() => setLang(l.code)}>{l.endangered ? `🪶 ${l.native}` : l.native}</Chip>)}
+          {langs.map((l) => <Chip key={l.code} on={lang === l.code} onClick={() => setLang(l.code)}>{l.native}</Chip>)}
         </div>
-        {words.length === 0 && <p className="rounded-2xl bg-white/70 p-4 text-base">No words in this language yet. Add one a grandparent still says.</p>}
-        <ul className="space-y-3">
-          {words.map((g) => {
+        {words.length === 0 && <p className="border border-dashed border-rule bg-paper p-4 text-base">No words in this language yet. Add one a grandparent still says.</p>}
+        <ul className="divide-y divide-rule border border-rule bg-paper">
+          {words.map((g, i) => {
             const memory = g.memoryId ? memories.find((m) => m.id === g.memoryId) : undefined;
             return (
-              <li key={g.id} className="rounded-2xl bg-white p-4 shadow-card ring-1 ring-ink/5">
+              <li key={g.id} className="p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
+                    <p className="font-mono text-[11px] tracking-[0.16em] text-ink/50">{String(i + 1).padStart(2, '0')}</p>
                     <p className="font-sans text-2xl font-bold leading-tight" lang={g.language}>{g.word}</p>
-                    {g.phonetic && <p className="text-sm italic text-sindoor">{g.phonetic}</p>}
+                    {g.phonetic && <p className="font-mono text-sm text-ink/70">{g.phonetic}</p>}
                   </div>
-                  <span className="rounded-full bg-ink/5 px-2 py-0.5 text-xs font-semibold">{langNative(g.language)}</span>
+                  <span className="border border-rule px-2 py-0.5 text-xs font-semibold">{langNative(g.language)}</span>
                 </div>
                 <p className="mt-2 text-base leading-relaxed">{g.meaning}</p>
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
                   {g.speaker && <span className="text-ink/60">Kept from {g.speaker}</span>}
-                  {memory && <button onClick={() => { onOpen(memory.id); onClose(); }} className="font-bold text-sindoor underline">Open the memory →</button>}
-                  <button onClick={() => onChange(glossary.filter((x) => x.id !== g.id))} className="text-ink/45 underline">Remove</button>
+                  {memory && <button onClick={() => { onOpen(memory.id); onClose(); }} className="font-semibold text-ink underline decoration-clay underline-offset-4">Open the memory</button>}
+                  <button onClick={() => onChange(glossary.filter((x) => x.id !== g.id))} className="text-ink/60 underline">Remove</button>
                 </div>
               </li>
             );
@@ -122,15 +125,15 @@ export default function LanguageKeeper({ memories, glossary, onOpen, onClose, on
 
 function Stat({ k, v }: { k: string; v: string }) {
   return (
-    <div className="rounded-2xl bg-white px-3 py-3 text-center shadow-card">
-      <p className="font-serif text-2xl font-bold text-sindoor">{v}</p>
+    <div className="border border-rule bg-paper px-3 py-3 text-center">
+      <p className="font-serif text-2xl font-bold text-ink">{v}</p>
       <p className="text-[11px] font-semibold uppercase leading-tight tracking-wide text-ink/55">{k}</p>
     </div>
   );
 }
 
 function Chip({ children, on, onClick }: { children: string; on: boolean; onClick: () => void }) {
-  return <button onClick={onClick} className={`min-h-[40px] shrink-0 rounded-full px-3 text-sm font-semibold ${on ? 'bg-sindoor text-parchment' : 'bg-white ring-1 ring-ink/15'}`}>{children}</button>;
+  return <button onClick={onClick} className={`min-h-[40px] shrink-0 border px-3 text-sm font-semibold ${on ? 'border-indigo bg-indigo text-white' : 'border-rule bg-paper text-ink'}`}>{children}</button>;
 }
 
 export function WordForm({ fixedLanguage, onAdd }: {
@@ -143,7 +146,7 @@ export function WordForm({ fixedLanguage, onAdd }: {
   const [language, setLanguage] = useState<MemoryLang>(fixedLanguage ?? 'or');
   const [msg, setMsg] = useState('');
   return (
-    <form className="space-y-2 rounded-2xl bg-saffron/10 p-4 ring-1 ring-saffron/30" onSubmit={(e) => {
+    <form className="space-y-2 border border-brass bg-sand p-4" onSubmit={(e) => {
       e.preventDefault();
       const ok = onAdd({ word, phonetic, meaning, language: fixedLanguage ?? language });
       if (!ok) { setMsg('Add the word and its English meaning. Duplicates are kept once.'); return; }
@@ -165,7 +168,7 @@ export function WordForm({ fixedLanguage, onAdd }: {
           <option value="en">English</option>
         </select>
       )}
-      <button className="min-h-[48px] rounded-xl bg-ink px-4 font-bold text-parchment">Keep this word</button>
+      <button className="min-h-[48px] bg-indigo px-4 font-bold text-white">Keep this word</button>
       {msg && <p className="text-sm text-ink/70">{msg}</p>}
     </form>
   );

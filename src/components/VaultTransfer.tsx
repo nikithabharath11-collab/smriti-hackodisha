@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { GlossaryEntry, Memory } from '../lib/types';
 import { buildVaultFile, downloadVault, importVault, type ImportResult } from '../lib/vaultFile';
+import Icon from './Icons';
 
 export default function VaultTransfer({ memories, glossary, familyName, onImported, compact }: {
   memories: Memory[];
@@ -45,8 +46,8 @@ export default function VaultTransfer({ memories, glossary, familyName, onImport
 
   return (
     <div className={compact ? 'flex flex-wrap gap-2' : 'space-y-2'}>
-      <button type="button" disabled={busy} onClick={onExport} className="min-h-[48px] rounded-2xl bg-moss px-4 text-base font-bold text-parchment">⬇ Export Family Vault</button>
-      <button type="button" disabled={busy} onClick={() => input.current?.click()} className="min-h-[48px] rounded-2xl border border-ink/25 bg-white px-4 text-base font-bold">⬆ Import Family Vault</button>
+      <button type="button" disabled={busy} onClick={onExport} className="inline-flex min-h-[48px] items-center gap-2 bg-leaf px-4 text-base font-bold text-white"><Icon name="download" className="h-4 w-4" /> Export Family Vault</button>
+      <button type="button" disabled={busy} onClick={() => input.current?.click()} className="inline-flex min-h-[48px] items-center gap-2 border border-rule bg-paper px-4 text-base font-bold"><Icon name="upload" className="h-4 w-4" /> Import Family Vault</button>
       <input ref={input} type="file" accept="application/json,.json" className="hidden" aria-label="Import a Smriti vault JSON file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); }} />
       {!compact && <p className="text-sm text-ink/65">A portable .json of every memory, photo, and recording. Import merges into this phone and never overwrites a memory that is already here.</p>}
       {msg && <p className={compact ? 'w-full text-sm text-ink/70' : 'text-sm text-ink/70'}>{msg}</p>}
