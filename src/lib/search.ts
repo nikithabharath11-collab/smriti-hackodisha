@@ -1,6 +1,6 @@
 import type { Memory, Settings } from './types';
 import { langLabel } from './i18n';
-import { canTryText, embed } from './ai';
+import { canTryText, embed, isOnDeviceFallback } from './ai';
 import { isLocked, sentences } from './util';
 
 /** Cross-language synonym bridges so "monsoon" also finds ବର୍ଷା / बारिश / ಮಳೆ, etc. */
@@ -76,22 +76,29 @@ export async function askGrandma(query: string, memories: Memory[], s: Settings,
   if (canTryText(s)) {
     try {
       const qv = await embed(query, s);
-      let via = qv.via;
-      let changed = false;
-      for (const m of open) {
-        if (!m.embedding?.length) {
-          const embedded = await embed(memoryText(m), s);
-          m.embedding = embedded.values;
-          via = embedded.via;
-          changed = true;
+      if (!isOnDeviceFallback(qv) && qv.values.length) {
+        let via = qv.via;
+        let changed = false;
+        let ready = true;
+        for (const m of open) {
+          if (!m.embedding?.length) {
+            const embedded = await embed(memoryText(m), s);
+            if (isOnDeviceFallback(embedded) || !embedded.values.length) { ready = false; break; }
+            m.embedding = embedded.values;
+            via = embedded.via;
+            changed = true;
+          }
+          sem.set(m.id, cosine(qv.values, m.embedding));
         }
-        sem.set(m.id, cosine(qv.values, m.embedding));
+        if (ready) {
+          if (changed) onEmbedded?.(memories);
+          mode = 'semantic';
+          if (via === 'prune') note = 'Embeddings routed through Prune.';
+        } else {
+          sem = new Map();
+        }
       }
-      if (changed) onEmbedded?.(memories);
-      mode = 'semantic';
-      if (via === 'prune') note = 'Embeddings routed through Prune.';
-    } catch (e) {
-      note = `Embeddings unavailable (${(e as Error).message}) — used on-device search.`;
+    } catch {
       sem = new Map();
     }
   }

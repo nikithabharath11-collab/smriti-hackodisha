@@ -45,7 +45,7 @@ export default function AskGrandma({ lang, memories, settings, onOpen, onEmbedde
 
       {res && (
         <section className="space-y-3">
-          <p className="text-sm text-ink/60">{res.mode === 'semantic' ? (settings.provider === 'direct' ? 'Semantic search with Gemini embeddings' : 'Semantic search through the AI gateway') : 'On-device multilingual search'} · retrieval only{res.note ? ` · ${res.note}` : ''}</p>
+          <p className="text-sm text-ink/60">{res.mode === 'semantic' ? (settings.provider === 'direct' ? 'Semantic search with Gemini embeddings' : 'Semantic search through the AI gateway') : 'On-device archive search'} · retrieval only{res.note ? ` · ${res.note}` : ''}</p>
           {res.hits.length === 0 ? (
             <div className="border border-rule bg-paper p-6 text-lg">
               No family recording answers “{res.q}” yet. Smriti won't guess — <b>ask an elder and record their answer</b>, and it will be here forever.

@@ -16,6 +16,14 @@ export function json(status: number, body: unknown): Response {
   });
 }
 
+/**
+ * Unconfigured or rejected upstream. HTTP 200 so DevTools does not log a failed request.
+ * The body never includes keys, prompts, audio, or upstream error text.
+ */
+export function softFallback(mode: 'on-device' | 'pocket'): Response {
+  return json(200, { fallback: true, mode });
+}
+
 export function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }

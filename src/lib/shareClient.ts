@@ -70,7 +70,8 @@ export async function publishShare(m: Memory): Promise<PublishedShare> {
     });
     const raw = await res.text();
     if (res.ok && raw.trim().startsWith('{')) {
-      const data = JSON.parse(raw) as { id?: string };
+      const data = JSON.parse(raw) as { id?: string; fallback?: boolean };
+      if (data.fallback === true) return { url: pocket, mode: 'pocket' };
       if (data.id) return { url: sharePageUrl(data.id, compact), mode: 'vault' };
     }
   } catch { /* the pocket card still opens on any phone */ }
@@ -83,7 +84,8 @@ export async function fetchShare(id: string): Promise<Memory | null> {
     const res = await fetch(`/api/share?id=${encodeURIComponent(id)}`);
     const raw = await res.text();
     if (!res.ok || !raw.trim().startsWith('{')) return null;
-    const data = JSON.parse(raw) as { memory?: unknown };
+    const data = JSON.parse(raw) as { memory?: unknown; fallback?: boolean };
+    if (data.fallback === true) return null;
     return sanitizeMemory(data.memory, { stripSealed: true, maxText: 8000 });
   } catch {
     return null;

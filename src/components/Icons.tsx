@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 export type IconName =
   | 'mic' | 'archive' | 'search' | 'book' | 'settings' | 'leaf' | 'lock' | 'close'
-  | 'play' | 'pause' | 'stop' | 'download' | 'upload' | 'print' | 'qr' | 'clock' | 'refresh';
+  | 'play' | 'pause' | 'stop' | 'download' | 'upload' | 'print' | 'qr' | 'clock' | 'refresh' | 'check';
 
 const stroke = {
   viewBox: '0 0 24 24',
@@ -39,4 +39,5 @@ const PATHS: Record<IconName, ReactNode> = {
   qr: <><rect x="4" y="4" width="6" height="6" /><rect x="14" y="4" width="6" height="6" /><rect x="4" y="14" width="6" height="6" /><path d="M14 14h2v2h-2zM18 14h2v6h-6v-2h4" /></>,
   clock: <><circle cx="12" cy="12" r="8" /><path d="M12 8v4.5l3 2" /></>,
   refresh: <><path d="M20 12a8 8 0 1 1-2.2-5.5M20 4v5h-5" /></>,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
 };

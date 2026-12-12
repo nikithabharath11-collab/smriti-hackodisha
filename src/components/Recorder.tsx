@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Generation, Memory, MemoryLang, Settings, UiLang } from '../lib/types';
 import { BCP47, MEMORY_LANGS, PROMPTS, TOPICS, TOPIC_LABEL, t, type TopicKey } from '../lib/i18n';
-import { canTrySarvam, canTryText, followUps, sarvamTranscribe, translateToEnglish } from '../lib/ai';
+import { canTrySarvam, canTryText, followUps, isOnDeviceFallback, sarvamTranscribe, translateToEnglish } from '../lib/ai';
 import { newId, saveAudio } from '../lib/db';
 import { fileToDataUrl, timecode } from '../lib/util';
 import Icon from './Icons';
@@ -158,6 +158,7 @@ export default function Recorder({ lang, settings, onSaved }: { lang: UiLang; se
 
   async function suggest() {
     setBusy('fups');
+    setInfo(undefined);
     const r = await followUps(transcript || title || question, lang, settings);
     setFups(r.questions);
     setFupSource(r.source === 'prune' ? 'Prune' : r.source === 'gemini' ? 'Gemini' : 'Built-in interviewer');
@@ -167,23 +168,30 @@ export default function Recorder({ lang, settings, onSaved }: { lang: UiLang; se
 
   async function runSarvam() {
     if (!blob) return;
-    if (!canTrySarvam(settings)) { setInfo('Choose Server Proxy, or add a Sarvam key under Direct keys, to auto-transcribe. You can also type the transcript.'); return; }
-    if (recLang === 'kui' || recLang === 'ho') { setInfo('Sarvam does not support Kui/Ho yet — please type the transcript by hand. That is exactly why Language Keeper matters.'); return; }
+    if (!canTrySarvam(settings)) { setInfo('On-device captions. Type the words, or turn on live captions while recording.'); return; }
+    if (recLang === 'kui' || recLang === 'ho') { setInfo('Kui and Ho stay in the family’s own writing. Type the transcript by hand.'); return; }
     setBusy('sarvam'); setInfo(undefined);
-    try {
-      const txt = await sarvamTranscribe(blob, recLang, settings);
-      setTranscript((p) => (p ? p + '\n' : '') + txt);
+    const out = await sarvamTranscribe(blob, recLang, settings);
+    if (isOnDeviceFallback(out)) {
+      setInfo('On-device captions. Type the words you heard.');
+    } else {
+      setTranscript((p) => (p ? p + '\n' : '') + out.transcript);
       setInfo('Transcribed with Sarvam AI (saarika). Please check and correct names.');
-    } catch (e) {
-      setInfo(`Sarvam transcription failed (${(e as Error).message}). Short clips (<30s) work best. Your recording is safe — type the transcript instead.`);
     }
     setBusy(undefined);
   }
 
   async function runTranslate() {
-    if (!canTryText(settings)) { setInfo('Choose Server Proxy, a Prune key, or a Gemini key to translate — or type the English yourself.'); return; }
+    if (!canTryText(settings)) { setInfo('Type the English beside the original words.'); return; }
     setBusy('tr');
-    try { setTranslation(await translateToEnglish(transcript, settings)); } catch (e) { setInfo(`Translation failed: ${(e as Error).message}`); }
+    setInfo(undefined);
+    try {
+      const text = await translateToEnglish(transcript, settings);
+      if (text) setTranslation(text);
+      else setInfo('Type the English beside the original words.');
+    } catch {
+      setInfo('Type the English beside the original words.');
+    }
     setBusy(undefined);
   }
 
@@ -335,7 +343,10 @@ export default function Recorder({ lang, settings, onSaved }: { lang: UiLang; se
         )}
         <label className="flex items-start gap-3 border border-leaf bg-leaf/10 p-4 text-lg font-semibold">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 h-7 w-7 shrink-0 accent-moss" />
-          ✅ {t(lang, 'consent')}
+          <span className="flex items-start gap-2">
+            <Icon name="check" className="mt-1 h-5 w-5 shrink-0 text-leaf" />
+            <span>{t(lang, 'consent')}</span>
+          </span>
         </label>
         <button onClick={save} className="min-h-[64px] w-full bg-clay text-xl font-bold text-white active:scale-[0.99]">{t(lang, 'save')}</button>
       </section>

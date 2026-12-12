@@ -82,7 +82,7 @@ export default function SettingsModal({ settings, memories, glossary, onSave, on
         )}
         {s.provider === 'proxy' && (
           <p className="border border-rule bg-paper p-3 text-sm text-ink/70">
-            On Netlify, set <b>PRUNE_API_KEY</b> (preferred) or <b>GEMINI_API_KEY</b>, optional <b>PRUNE_BASE_URL</b> (defaults to {PRUNE_PUBLIC_BASE}), and <b>SARVAM_API_KEY</b> for transcription. Leave them empty and the built-in interviewer and on-device search take over.
+            On Netlify, set <b>PRUNE_API_KEY</b> (preferred) or <b>GEMINI_API_KEY</b>, optional <b>PRUNE_BASE_URL</b> (defaults to {PRUNE_PUBLIC_BASE}), and <b>SARVAM_API_KEY</b> for transcription. When a key is missing or the provider turns it away, Smriti keeps <b>on-device archive search</b>, the built-in interviewer, and typed captions.
           </p>
         )}
         <label className="block">

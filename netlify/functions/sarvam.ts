@@ -1,4 +1,4 @@
-import { clampStr, env, isRecord, json, readJson } from '../lib/http';
+import { clampStr, env, isRecord, json, readJson, softFallback } from '../lib/http';
 
 const LANGS = new Set(['en-IN', 'od-IN', 'hi-IN', 'kn-IN']);
 const B64 = /^[a-z0-9+/=\r\n]+$/i;
@@ -14,8 +14,6 @@ function extFor(mime: string): string {
 /** Speech-to-text proxy. The Sarvam key stays in SARVAM_API_KEY and is never returned. */
 export default async function handler(req: Request): Promise<Response> {
   if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' });
-  const key = env('SARVAM_API_KEY');
-  if (!key) return json(503, { error: 'no_provider' });
   const body = await readJson(req, 4_500_000);
   if (!body.ok) return body.response;
   if (!isRecord(body.value)) return json(400, { error: 'invalid_body' });
@@ -36,6 +34,9 @@ export default async function handler(req: Request): Promise<Response> {
     return json(400, { error: 'invalid_audio' });
   }
 
+  const key = env('SARVAM_API_KEY');
+  if (!key) return softFallback('on-device');
+
   try {
     const fd = new FormData();
     const audio = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
@@ -48,12 +49,15 @@ export default async function handler(req: Request): Promise<Response> {
       body: fd,
       signal: AbortSignal.timeout(30000),
     });
-    if (!res.ok) return json(502, { error: 'upstream', status: res.status });
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => undefined);
+      return softFallback('on-device');
+    }
     const data = await res.json() as unknown;
     const transcript = isRecord(data) && typeof data.transcript === 'string' ? data.transcript.slice(0, 8000) : '';
-    if (!transcript) return json(502, { error: 'empty_transcript' });
+    if (!transcript) return softFallback('on-device');
     return json(200, { transcript, via: 'sarvam' });
   } catch {
-    return json(502, { error: 'upstream_unreachable' });
+    return softFallback('on-device');
   }
 }
