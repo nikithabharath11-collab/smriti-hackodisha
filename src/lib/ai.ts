@@ -1,9 +1,9 @@
 import type { Settings, UiLang } from './types';
 import { langLabel } from './i18n';
-import { canTryText, generateText } from './aiRoute';
+import { canTryText, generateText, isOnDeviceFallback } from './aiRoute';
 import { noteAiRoute } from './pruneStats';
 
-export { canTrySarvam, canTryText, embed, sarvamTranscribe } from './aiRoute';
+export { canTrySarvam, canTryText, embed, isOnDeviceFallback, sarvamTranscribe } from './aiRoute';
 
 /* ------------------------------------------------------------------ */
 /* Built-in, zero-key follow-up engine (multi-language)                */
@@ -102,14 +102,6 @@ export function builtInFollowUps(text: string, lang: UiLang): string[] {
   return Array.from(new Set(out)).slice(0, 3);
 }
 
-function offlineNote(err: unknown): string {
-  const msg = err instanceof Error ? err.message : 'AI unavailable';
-  if (/no API key|No Gemini|No Prune|unreachable|proxy|Failed to fetch|not valid JSON/i.test(msg)) {
-    return 'No AI key is configured, so Smriti used the built-in interviewer. Everything still works offline.';
-  }
-  return `AI unavailable (${msg}). Using the built-in interviewer.`;
-}
-
 export async function followUps(text: string, lang: UiLang, s: Settings): Promise<{ questions: string[]; source: 'gemini' | 'prune' | 'built-in'; note?: string }> {
   if (canTryText(s) && text.trim()) {
     try {
@@ -118,24 +110,26 @@ export async function followUps(text: string, lang: UiLang, s: Settings): Promis
         `You are Smriti, a warm, patient family-history interviewer talking to an Indian elder. Based on what they just said, ask exactly 3 short, gentle, specific follow-up questions that draw out sensory details, names, places and life lessons. Be culturally grounded and respectful. Write the questions in ${langLabel(lang)} (native script). Return ONLY a JSON array of 3 strings.\n\nWhat they said:\n"""${text.slice(0, 4000)}"""`,
         'smriti_interviewer',
       );
-      const m = out.text.match(/\[[\s\S]*\]/);
-      const arr = m ? (JSON.parse(m[0]) as unknown[]) : [];
-      const qs = arr.filter((x): x is string => typeof x === 'string').slice(0, 3);
-      if (qs.length) {
-        const saved = out.via === 'prune' && out.receipt.tokensSaved > 0
-          ? `Prune kept ${Math.round(out.receipt.tokensSaved)} tokens on this call${out.receipt.cacheHit ? ' (cache hit)' : ''}.`
-          : undefined;
-        return { questions: qs, source: out.via === 'prune' ? 'prune' : 'gemini', note: saved };
+      if (!isOnDeviceFallback(out)) {
+        const m = out.text.match(/\[[\s\S]*\]/);
+        const arr = m ? (JSON.parse(m[0]) as unknown[]) : [];
+        const qs = arr.filter((x): x is string => typeof x === 'string').slice(0, 3);
+        if (qs.length) {
+          const saved = out.via === 'prune' && out.receipt.tokensSaved > 0
+            ? `Prune kept ${Math.round(out.receipt.tokensSaved)} tokens on this call${out.receipt.cacheHit ? ' (cache hit)' : ''}.`
+            : undefined;
+          return { questions: qs, source: out.via === 'prune' ? 'prune' : 'gemini', note: saved };
+        }
       }
-    } catch (e) {
-      noteAiRoute('builtin');
-      return { questions: builtInFollowUps(text, lang), source: 'built-in', note: offlineNote(e) };
-    }
+    } catch { /* the built-in interviewer answers below */ }
+    noteAiRoute('builtin');
+    return { questions: builtInFollowUps(text, lang), source: 'built-in' };
   }
   return { questions: builtInFollowUps(text, lang), source: 'built-in' };
 }
 
 export async function translateToEnglish(text: string, s: Settings): Promise<string> {
   const out = await generateText(s, `Translate this family memory faithfully into warm, simple English. Keep names and food words as they are. Return only the translation.\n\n${text.slice(0, 6000)}`, 'smriti_translate');
+  if (isOnDeviceFallback(out)) return '';
   return out.text.trim();
 }

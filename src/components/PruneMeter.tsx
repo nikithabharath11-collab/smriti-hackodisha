@@ -57,7 +57,8 @@ export default function PruneMeter({ provider }: { provider: ProviderMode }) {
         </>
       ) : (
         <p className="mt-1 text-sm leading-relaxed text-ink/75">
-          {provider === 'proxy' && 'Server Proxy uses the Netlify function. With PRUNE_API_KEY set on the site, savings appear after the first follow-up, translation, or Ask Grandma search. With no server key and no personal key, Smriti stays on-device and spends zero tokens.'}
+          {provider === 'proxy' && stats.lastVia === 'builtin' && 'On-device archive search is active. The built-in interviewer is answering on this phone. A valid PRUNE_API_KEY or GEMINI_API_KEY on the site routes the next question through Prune or Gemini.'}
+          {provider === 'proxy' && stats.lastVia !== 'builtin' && 'Server Proxy uses the Netlify function. With PRUNE_API_KEY set on the site, savings appear after the first follow-up, translation, or Ask Grandma search. With no server key and no personal key, Smriti stays on on-device archive search and spends zero tokens.'}
           {provider === 'prune' && 'Paste a Prune key to call https://api.withprune.com/v1. Each receipt’s tokens saved, cache hits, and estimated cost stay on this phone.'}
           {provider === 'direct' && 'Direct keys talk to Gemini and Sarvam themselves, so this meter stays quiet. Switch to Server Proxy or a Prune key to route Gemini through Prune.'}
         </p>

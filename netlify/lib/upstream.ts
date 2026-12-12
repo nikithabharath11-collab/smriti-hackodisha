@@ -1,4 +1,4 @@
-import { clampStr, env, finite, isRecord, json } from './http';
+import { clampStr, env, finite, isRecord, json, softFallback } from './http';
 
 export interface PruneReceipt {
   active: boolean;
@@ -110,7 +110,7 @@ export async function generateText(req: Request, prompt: string, modelRaw: unkno
   const userKey = headerPruneKey(req);
   const pruneKey = userKey || env('PRUNE_API_KEY');
   const geminiKey = env('GEMINI_API_KEY');
-  if (!pruneKey && !geminiKey) return json(503, { error: 'no_provider' });
+  if (!pruneKey && !geminiKey) return softFallback('on-device');
 
   if (pruneKey) {
     try {
@@ -127,29 +127,31 @@ export async function generateText(req: Request, prompt: string, modelRaw: unkno
       if (up.status >= 200 && up.status < 300 && text) {
         return json(200, { text, via: 'prune', prune: receiptOf(up.data, up.headers) });
       }
-      if (!geminiKey) return json(502, { error: 'upstream', status: up.status, shield: up.shield });
+      // 400/401/403 and any other Prune failure: try Gemini when that key exists.
+      if (!geminiKey) return softFallback('on-device');
     } catch {
-      if (!geminiKey) return json(502, { error: 'upstream_unreachable' });
+      if (!geminiKey) return softFallback('on-device');
     }
   }
 
+  if (!geminiKey) return softFallback('on-device');
   try {
     const up = await postJson(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       { 'x-goog-api-key': geminiKey },
       { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.7 } },
     );
-    if (up.status < 200 || up.status >= 300 || !isRecord(up.data)) return json(502, { error: 'upstream', status: up.status });
+    if (up.status < 200 || up.status >= 300 || !isRecord(up.data)) return softFallback('on-device');
     const candidates = Array.isArray(up.data.candidates) ? up.data.candidates : [];
     const cand = candidates[0];
     const parts = isRecord(cand) && isRecord(cand.content) && Array.isArray(cand.content.parts) ? cand.content.parts : [];
     const text = parts.map((p) => (isRecord(p) && typeof p.text === 'string' ? p.text : '')).join('');
-    if (!text) return json(502, { error: 'empty_upstream' });
+    if (!text) return softFallback('on-device');
     const receipt = receiptOf(up.data);
     receipt.active = false;
     return json(200, { text, via: 'gemini', prune: receipt });
   } catch {
-    return json(502, { error: 'upstream_unreachable' });
+    return softFallback('on-device');
   }
 }
 
@@ -157,7 +159,7 @@ export async function generateEmbedding(req: Request, text: string): Promise<Res
   const userKey = headerPruneKey(req);
   const pruneKey = userKey || env('PRUNE_API_KEY');
   const geminiKey = env('GEMINI_API_KEY');
-  if (!pruneKey && !geminiKey) return json(503, { error: 'no_provider' });
+  if (!pruneKey && !geminiKey) return softFallback('on-device');
 
   if (pruneKey) {
     try {
@@ -170,12 +172,13 @@ export async function generateEmbedding(req: Request, text: string): Promise<Res
       if (up.status >= 200 && up.status < 300 && values.length) {
         return json(200, { values, via: 'prune', prune: receiptOf(up.data, up.headers) });
       }
-      if (!geminiKey) return json(502, { error: 'upstream', status: up.status, shield: up.shield });
+      if (!geminiKey) return softFallback('on-device');
     } catch {
-      if (!geminiKey) return json(502, { error: 'upstream_unreachable' });
+      if (!geminiKey) return softFallback('on-device');
     }
   }
 
+  if (!geminiKey) return softFallback('on-device');
   try {
     const up = await postJson(
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent',
@@ -183,11 +186,11 @@ export async function generateEmbedding(req: Request, text: string): Promise<Res
       { content: { parts: [{ text }] }, outputDimensionality: 768 },
     );
     const values = embeddingValues(up.data);
-    if (up.status < 200 || up.status >= 300 || !values.length) return json(502, { error: 'upstream', status: up.status });
+    if (up.status < 200 || up.status >= 300 || !values.length) return softFallback('on-device');
     const receipt = receiptOf(up.data);
     receipt.active = false;
     return json(200, { values, via: 'gemini', prune: receipt });
   } catch {
-    return json(502, { error: 'upstream_unreachable' });
+    return softFallback('on-device');
   }
 }

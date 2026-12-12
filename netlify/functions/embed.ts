@@ -1,4 +1,4 @@
-import { clampStr, isRecord, json, readJson } from '../lib/http';
+import { clampStr, isRecord, json, readJson, softFallback } from '../lib/http';
 import { generateEmbedding } from '../lib/upstream';
 
 /** Proxies a Gemini embedding through Prune when PRUNE_API_KEY is set, else direct Gemini. */
@@ -12,6 +12,6 @@ export default async function handler(req: Request): Promise<Response> {
   try {
     return await generateEmbedding(req, text);
   } catch {
-    return json(500, { error: 'proxy_failed' });
+    return softFallback('on-device');
   }
 }
