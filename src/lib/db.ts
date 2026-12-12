@@ -4,7 +4,7 @@ import { SAMPLE_MEMORIES, SEED_VERSION } from './seed';
 import { isLocked } from './util';
 
 // IndexedDB: memory metadata + raw audio blobs survive reloads and work offline.
-const store = createStore('smriti-db', 'vault');
+export const store = createStore('smriti-db', 'vault');
 const MEM_KEY = 'memories';
 const SEED_KEY = 'seed-version';
 
@@ -24,7 +24,14 @@ export const sortMemories = (list: Memory[]) =>
   [...list].sort((a, b) => Number(a.sample) - Number(b.sample) || Number(isLocked(a)) - Number(isLocked(b)) || b.createdAt.localeCompare(a.createdAt));
 
 export async function saveMemories(list: Memory[]) {
-  await set(MEM_KEY, list, store);
+  await set(MEM_KEY, list.map(stripEphemeral), store);
+}
+
+function stripEphemeral(m: Memory): Memory {
+  if (!m.audioDataUrl) return m;
+  const next = { ...m };
+  delete next.audioDataUrl;
+  return next;
 }
 
 export async function saveAudio(id: string, blob: Blob) {

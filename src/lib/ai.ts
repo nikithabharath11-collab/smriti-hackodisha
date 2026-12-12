@@ -1,7 +1,9 @@
-import type { MemoryLang, Settings, UiLang } from './types';
-import { SARVAM_LANG, langLabel } from './i18n';
+import type { Settings, UiLang } from './types';
+import { langLabel } from './i18n';
+import { canTryText, generateText } from './aiRoute';
+import { noteAiRoute } from './pruneStats';
 
-const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models';
+export { canTrySarvam, canTryText, embed, sarvamTranscribe } from './aiRoute';
 
 /* ------------------------------------------------------------------ */
 /* Built-in, zero-key follow-up engine (multi-language)                */
@@ -100,68 +102,40 @@ export function builtInFollowUps(text: string, lang: UiLang): string[] {
   return Array.from(new Set(out)).slice(0, 3);
 }
 
-/* ------------------------------------------------------------------ */
-/* Gemini (optional, user-supplied free key)                            */
-/* ------------------------------------------------------------------ */
-async function geminiText(s: Settings, prompt: string): Promise<string> {
-  const res = await fetch(`${GEMINI}/${encodeURIComponent(s.geminiModel || 'gemini-2.5-flash')}:generateContent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': s.geminiKey },
-    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.7 } }),
-  });
-  if (!res.ok) throw new Error(`Gemini ${res.status}`);
-  const data = await res.json();
-  return (data?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('');
+function offlineNote(err: unknown): string {
+  const msg = err instanceof Error ? err.message : 'AI unavailable';
+  if (/no API key|No Gemini|No Prune|unreachable|proxy|Failed to fetch|not valid JSON/i.test(msg)) {
+    return 'No AI key is configured, so Smriti used the built-in interviewer. Everything still works offline.';
+  }
+  return `AI unavailable (${msg}). Using the built-in interviewer.`;
 }
 
-export async function followUps(text: string, lang: UiLang, s: Settings): Promise<{ questions: string[]; source: 'gemini' | 'built-in'; note?: string }> {
-  if (s.geminiKey && text.trim()) {
+export async function followUps(text: string, lang: UiLang, s: Settings): Promise<{ questions: string[]; source: 'gemini' | 'prune' | 'built-in'; note?: string }> {
+  if (canTryText(s) && text.trim()) {
     try {
-      const out = await geminiText(
+      const out = await generateText(
         s,
         `You are Smriti, a warm, patient family-history interviewer talking to an Indian elder. Based on what they just said, ask exactly 3 short, gentle, specific follow-up questions that draw out sensory details, names, places and life lessons. Be culturally grounded and respectful. Write the questions in ${langLabel(lang)} (native script). Return ONLY a JSON array of 3 strings.\n\nWhat they said:\n"""${text.slice(0, 4000)}"""`,
+        'smriti_interviewer',
       );
-      const m = out.match(/\[[\s\S]*\]/);
+      const m = out.text.match(/\[[\s\S]*\]/);
       const arr = m ? (JSON.parse(m[0]) as unknown[]) : [];
       const qs = arr.filter((x): x is string => typeof x === 'string').slice(0, 3);
-      if (qs.length) return { questions: qs, source: 'gemini' };
+      if (qs.length) {
+        const saved = out.via === 'prune' && out.receipt.tokensSaved > 0
+          ? `Prune kept ${Math.round(out.receipt.tokensSaved)} tokens on this call${out.receipt.cacheHit ? ' (cache hit)' : ''}.`
+          : undefined;
+        return { questions: qs, source: out.via === 'prune' ? 'prune' : 'gemini', note: saved };
+      }
     } catch (e) {
-      return { questions: builtInFollowUps(text, lang), source: 'built-in', note: `Gemini unavailable (${(e as Error).message}); used built-in interviewer.` };
+      noteAiRoute('builtin');
+      return { questions: builtInFollowUps(text, lang), source: 'built-in', note: offlineNote(e) };
     }
   }
   return { questions: builtInFollowUps(text, lang), source: 'built-in' };
 }
 
 export async function translateToEnglish(text: string, s: Settings): Promise<string> {
-  return (await geminiText(s, `Translate this family memory faithfully into warm, simple English. Keep names and food words as they are. Return only the translation.\n\n${text}`)).trim();
-}
-
-export async function embed(text: string, s: Settings): Promise<number[]> {
-  const res = await fetch(`${GEMINI}/gemini-embedding-001:embedContent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': s.geminiKey },
-    body: JSON.stringify({ content: { parts: [{ text: text.slice(0, 6000) }] }, outputDimensionality: 768 }),
-  });
-  if (!res.ok) throw new Error(`Gemini embeddings ${res.status}`);
-  const data = await res.json();
-  return data?.embedding?.values ?? [];
-}
-
-/* ------------------------------------------------------------------ */
-/* Sarvam AI speech-to-text (optional, user-supplied key)               */
-/* ------------------------------------------------------------------ */
-export async function sarvamTranscribe(blob: Blob, lang: MemoryLang, s: Settings): Promise<string> {
-  const fd = new FormData();
-  const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
-  fd.append('file', blob, `memory.${ext}`);
-  fd.append('model', 'saarika:v2.5');
-  fd.append('language_code', SARVAM_LANG[lang]);
-  const res = await fetch('https://api.sarvam.ai/speech-to-text', {
-    method: 'POST',
-    headers: { 'api-subscription-key': s.sarvamKey },
-    body: fd,
-  });
-  if (!res.ok) throw new Error(`Sarvam ${res.status}: ${(await res.text()).slice(0, 160)}`);
-  const data = await res.json();
-  return (data?.transcript as string) ?? '';
+  const out = await generateText(s, `Translate this family memory faithfully into warm, simple English. Keep names and food words as they are. Return only the translation.\n\n${text.slice(0, 6000)}`, 'smriti_translate');
+  return out.text.trim();
 }

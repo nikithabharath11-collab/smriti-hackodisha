@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Generation, Memory, MemoryLang, Settings, UiLang } from '../lib/types';
 import { BCP47, MEMORY_LANGS, PROMPTS, TOPICS, TOPIC_LABEL, t, type TopicKey } from '../lib/i18n';
-import { followUps, sarvamTranscribe, translateToEnglish } from '../lib/ai';
+import { canTrySarvam, canTryText, followUps, sarvamTranscribe, translateToEnglish } from '../lib/ai';
 import { newId, saveAudio } from '../lib/db';
-import { fileToDataUrl, fmtTime } from '../lib/util';
+import { fileToDataUrl, timecode } from '../lib/util';
+import Icon from './Icons';
 
 type Phase = 'idle' | 'recording' | 'paused' | 'done';
 
@@ -86,7 +87,7 @@ export default function Recorder({ lang, settings, onSaved }: { lang: UiLang; se
         let peak = 0;
         for (let j = 0; j < step; j++) peak = Math.max(peak, Math.abs(data[i * step + j] - 128));
         const amp = phaseRef.current === 'paused' ? 2 : Math.max(3, (peak / 128) * h * 0.95);
-        g.fillStyle = i % 3 === 0 ? '#D9822B' : '#B84A27';
+        g.fillStyle = i % 4 === 0 ? '#B8862D' : '#16263B';
         g.beginPath();
         g.roundRect?.(i * bw + bw * 0.2, (h - amp) / 2, bw * 0.6, amp, bw * 0.3);
         if (!g.roundRect) g.rect(i * bw + bw * 0.2, (h - amp) / 2, bw * 0.6, amp);
@@ -159,14 +160,14 @@ export default function Recorder({ lang, settings, onSaved }: { lang: UiLang; se
     setBusy('fups');
     const r = await followUps(transcript || title || question, lang, settings);
     setFups(r.questions);
-    setFupSource(r.source === 'gemini' ? 'Gemini' : 'Built-in interviewer');
+    setFupSource(r.source === 'prune' ? 'Prune' : r.source === 'gemini' ? 'Gemini' : 'Built-in interviewer');
     if (r.note) setInfo(r.note);
     setBusy(undefined);
   }
 
   async function runSarvam() {
     if (!blob) return;
-    if (!settings.sarvamKey) { setInfo('Add a free Sarvam AI key in Settings to auto-transcribe Odia, Hindi, Kannada & English. You can also type the transcript.'); return; }
+    if (!canTrySarvam(settings)) { setInfo('Choose Server Proxy, or add a Sarvam key under Direct keys, to auto-transcribe. You can also type the transcript.'); return; }
     if (recLang === 'kui' || recLang === 'ho') { setInfo('Sarvam does not support Kui/Ho yet — please type the transcript by hand. That is exactly why Language Keeper matters.'); return; }
     setBusy('sarvam'); setInfo(undefined);
     try {
@@ -180,7 +181,7 @@ export default function Recorder({ lang, settings, onSaved }: { lang: UiLang; se
   }
 
   async function runTranslate() {
-    if (!settings.geminiKey) { setInfo('Add a free Gemini key in Settings to auto-translate, or type the English translation.'); return; }
+    if (!canTryText(settings)) { setInfo('Choose Server Proxy, a Prune key, or a Gemini key to translate — or type the English yourself.'); return; }
     setBusy('tr');
     try { setTranslation(await translateToEnglish(transcript, settings)); } catch (e) { setInfo(`Translation failed: ${(e as Error).message}`); }
     setBusy(undefined);
@@ -213,24 +214,27 @@ export default function Recorder({ lang, settings, onSaved }: { lang: UiLang; se
   return (
     <div className="space-y-5">
       {/* AI interviewer */}
-      <section className="rounded-3xl bg-ink p-5 text-parchment shadow-card">
-        <div className="mb-3 flex flex-wrap gap-2">
-          {TOPICS.map((k) => (
-            <button key={k} onClick={() => { setTopic(k); setQIdx(0); }} className={`min-h-[44px] rounded-full px-4 text-base font-semibold ${k === topic ? 'bg-saffron text-ink' : 'bg-parchment/10 text-parchment'}`}>
-              {TOPIC_LABEL[lang][k]}
+      <section className="border border-rule bg-paper p-5">
+        <div className="mb-4 flex flex-wrap gap-x-4 gap-y-1 border-b border-rule pb-3">
+          {TOPICS.map((k, i) => (
+            <button key={k} onClick={() => { setTopic(k); setQIdx(0); }} className={`min-h-[44px] border-b-2 text-base font-semibold ${k === topic ? 'border-clay text-ink' : 'border-transparent text-ink/60'}`}>
+              <span className="mr-2 font-mono text-xs text-ink/50">{String(i + 1).padStart(2, '0')}</span>{TOPIC_LABEL[lang][k]}
             </button>
           ))}
         </div>
-        <p className="text-sm uppercase tracking-widest text-saffron">{t(lang, 'interviewer')}</p>
-        <p className="mt-1 font-serif text-2xl leading-snug sm:text-3xl">“{question}”</p>
-        <button onClick={() => setQIdx((i) => i + 1)} className="mt-3 min-h-[44px] rounded-full border border-parchment/40 px-4 text-base">↻ {t(lang, 'nextQ')}</button>
+        <p className="kicker">{t(lang, 'interviewer')}</p>
+        <p className="mt-2 font-serif text-2xl leading-snug sm:text-3xl">“{question}”</p>
+        <button onClick={() => setQIdx((i) => i + 1)} className="mt-3 inline-flex min-h-[44px] items-center gap-2 border border-rule px-4 text-base"><Icon name="refresh" className="h-4 w-4" /> {t(lang, 'nextQ')}</button>
       </section>
 
-      {/* Big record button */}
-      <section className="rounded-3xl bg-white/70 p-6 text-center shadow-card ring-1 ring-ink/5">
+      <section className="border border-indigo bg-indigo p-5 text-khadi">
+        <div className="mb-4 flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.22em] text-brass">
+          <span>Field recorder</span>
+          <span>Reel 01</span>
+        </div>
         <div className="mb-3 flex flex-wrap items-center justify-center gap-2 text-sm">
           <label className="font-semibold">Speaking in:</label>
-          <select value={recLang} disabled={recording} onChange={(e) => setRecLang(e.target.value as MemoryLang)} className="min-h-[44px] rounded-xl border border-ink/20 bg-parchment px-3 text-base">
+          <select value={recLang} disabled={recording} onChange={(e) => setRecLang(e.target.value as MemoryLang)} className="min-h-[44px] border border-khadi/30 bg-indigo px-3 text-base text-white">
             {MEMORY_LANGS.map((l) => <option key={l.code} value={l.code}>{l.native}{l.keeper ? ' (Language Keeper)' : ''}</option>)}
           </select>
           <label className="ml-2 inline-flex min-h-[44px] items-center gap-2">
@@ -241,59 +245,61 @@ export default function Recorder({ lang, settings, onSaved }: { lang: UiLang; se
 
         {phase === 'idle' && (
           <>
-            <button onClick={start} aria-label={t(lang, 'tapToRecord')} className="group mx-auto flex h-52 w-52 flex-col items-center justify-center rounded-full bg-sindoor text-parchment shadow-[0_0_0_12px_rgba(184,74,39,0.15),0_20px_40px_-10px_rgba(184,74,39,0.6)] transition active:scale-95 sm:h-60 sm:w-60">
-              <svg viewBox="0 0 24 24" className="h-20 w-20" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z" /></svg>
-              <span className="mt-2 px-4 text-xl font-bold leading-tight">{t(lang, 'tapToRecord')}</span>
+            <p className="mb-4 text-center font-mono text-5xl tabular-nums tracking-wider text-white">00:00</p>
+            <button onClick={start} aria-label={t(lang, 'tapToRecord')} className="mx-auto flex h-28 w-28 items-center justify-center rounded-full bg-clay text-white ring-4 ring-brass/70 ring-offset-4 ring-offset-indigo transition active:scale-95">
+              <Icon name="mic" className="h-10 w-10" />
             </button>
-            <p className="mx-auto mt-4 max-w-md text-lg text-ink/70">{t(lang, 'micHelp')}</p>
+            <p className="mt-3 text-center text-sm font-semibold uppercase tracking-[0.18em] text-white">{t(lang, 'tapToRecord')}</p>
+            <p className="mx-auto mt-3 max-w-md text-center text-base text-khadi/80">{t(lang, 'micHelp')}</p>
           </>
         )}
 
         {recording && (
           <div>
-            <div className="mb-2 flex items-center justify-center gap-3 text-2xl font-bold">
-              <span className={`h-4 w-4 rounded-full ${phase === 'recording' ? 'animate-pulse bg-sindoor' : 'bg-ink/30'}`} />
-              {phase === 'recording' ? t(lang, 'recording') : t(lang, 'paused')} <span className="tabular-nums">{fmtTime(elapsed)}</span>
+            <div className="mb-2 flex items-center justify-center gap-3">
+              <span className={`h-2.5 w-2.5 rounded-full ${phase === 'recording' ? 'animate-pulse bg-clay' : 'bg-brass'}`} />
+              <span className="font-mono text-xs uppercase tracking-[0.2em] text-brass">{phase === 'recording' ? t(lang, 'recording') : t(lang, 'paused')}</span>
             </div>
-            <canvas ref={canvas} className="h-28 w-full rounded-2xl bg-parchment" />
+            <p className="mb-3 text-center font-mono text-5xl tabular-nums tracking-wider text-white">{timecode(elapsed)}</p>
+            <canvas ref={canvas} className="h-24 w-full border border-brass/50 bg-khadi" />
             <div className="mt-4 grid grid-cols-2 gap-3">
               {phase === 'recording' ? (
-                <button onClick={pause} className="min-h-[64px] rounded-2xl bg-saffron text-xl font-bold text-ink">⏸ {t(lang, 'pause')}</button>
+                <button onClick={pause} className="inline-flex min-h-[64px] items-center justify-center gap-2 bg-brass text-lg font-bold text-ink"><Icon name="pause" /> {t(lang, 'pause')}</button>
               ) : (
-                <button onClick={resume} className="min-h-[64px] rounded-2xl bg-saffron text-xl font-bold text-ink">▶ {t(lang, 'resume')}</button>
+                <button onClick={resume} className="inline-flex min-h-[64px] items-center justify-center gap-2 bg-brass text-lg font-bold text-ink"><Icon name="play" /> {t(lang, 'resume')}</button>
               )}
-              <button onClick={stop} className="min-h-[64px] rounded-2xl bg-ink text-xl font-bold text-parchment">⏹ {t(lang, 'stop')}</button>
+              <button onClick={stop} className="inline-flex min-h-[64px] items-center justify-center gap-2 border border-khadi/40 text-lg font-bold text-white"><Icon name="stop" /> {t(lang, 'stop')}</button>
             </div>
-            {live && transcript && <p className="mt-3 rounded-xl bg-parchment p-3 text-left text-lg">{transcript}</p>}
+            {live && transcript && <p className="mt-3 border border-khadi/20 bg-khadi p-3 text-left text-lg text-ink">{transcript}</p>}
           </div>
         )}
 
         {phase === 'done' && audioUrl && (
           <div className="space-y-3">
-            <p className="text-lg font-semibold">🎙 {fmtTime(elapsed)} recorded</p>
+            <p className="text-center font-mono text-sm uppercase tracking-[0.2em] text-brass">Take {timecode(elapsed)}</p>
             <audio controls src={audioUrl} className="w-full" />
             <div className="flex flex-wrap justify-center gap-2">
-              <button onClick={reset} className="min-h-[48px] rounded-xl border border-ink/30 px-4 text-base">↺ {t(lang, 'discard')}</button>
-              <button onClick={runSarvam} disabled={busy === 'sarvam'} className="min-h-[48px] rounded-xl bg-ink px-4 text-base text-parchment">{busy === 'sarvam' ? '…' : '✍ ' + t(lang, 'sarvam')}</button>
+              <button onClick={reset} className="inline-flex min-h-[48px] items-center gap-2 border border-khadi/40 px-4 text-base text-white"><Icon name="refresh" className="h-4 w-4" /> {t(lang, 'discard')}</button>
+              <button onClick={runSarvam} disabled={busy === 'sarvam'} className="min-h-[48px] bg-khadi px-4 text-base font-semibold text-ink">{busy === 'sarvam' ? '…' : t(lang, 'sarvam')}</button>
             </div>
           </div>
         )}
-        {error && <p className="mt-3 rounded-xl bg-sindoor/10 p-3 text-base font-semibold text-sindoor">{error}</p>}
-        {info && <p className="mt-3 rounded-xl bg-saffron/10 p-3 text-base text-ink">{info}</p>}
+        {error && <p className="mt-3 border border-clay bg-khadi p-3 text-base font-semibold text-ink">{error}</p>}
+        {info && <p className="mt-3 border border-brass bg-khadi p-3 text-base text-ink">{info}</p>}
       </section>
 
       {/* Details form */}
-      <section className="space-y-4 rounded-3xl bg-white/70 p-5 shadow-card ring-1 ring-ink/5">
+      <section className="card space-y-4 p-5">
         <Field label={t(lang, 'transcript')}>
           <textarea value={transcript} onChange={(e) => setTranscript(e.target.value)} rows={4} className="input" placeholder="…" />
         </Field>
         <div className="flex flex-wrap gap-2">
-          <button onClick={suggest} disabled={busy === 'fups'} className="min-h-[48px] rounded-xl bg-saffron px-4 text-base font-bold text-ink">{busy === 'fups' ? '…' : '✨ ' + t(lang, 'getFollowUps')}</button>
-          <button onClick={runTranslate} disabled={!transcript || busy === 'tr'} className="min-h-[48px] rounded-xl border border-ink/30 px-4 text-base disabled:opacity-40">{busy === 'tr' ? '…' : '🌐 Translate to English'}</button>
+          <button onClick={suggest} disabled={busy === 'fups'} className="min-h-[48px] border border-indigo bg-indigo px-4 text-base font-bold text-white">{busy === 'fups' ? '…' : t(lang, 'getFollowUps')}</button>
+          <button onClick={runTranslate} disabled={!transcript || busy === 'tr'} className="min-h-[48px] border border-rule px-4 text-base disabled:opacity-40">{busy === 'tr' ? '…' : 'Translate to English'}</button>
         </div>
         {fups.length > 0 && (
-          <div className="rounded-2xl bg-ink/5 p-4">
-            <p className="text-sm font-semibold uppercase tracking-wide text-sindoor">{t(lang, 'followUps')} · {fupSource}</p>
+          <div className="border border-rule bg-sand p-4">
+            <p className="kicker">{t(lang, 'followUps')} · {fupSource}</p>
             <ol className="mt-2 list-decimal space-y-2 pl-5 text-lg">{fups.map((q) => <li key={q}>{q}</li>)}</ol>
           </div>
         )}
@@ -309,29 +315,29 @@ export default function Recorder({ lang, settings, onSaved }: { lang: UiLang; se
         <Field label={t(lang, 'generation')}>
           <div className="grid grid-cols-3 gap-2">
             {(['grandparents', 'parents', 'youth'] as Generation[]).map((g) => (
-              <button key={g} onClick={() => setGeneration(g)} className={`min-h-[52px] rounded-xl text-base font-semibold ${generation === g ? 'bg-sindoor text-parchment' : 'bg-parchment ring-1 ring-ink/15'}`}>{t(lang, g)}</button>
+              <button key={g} onClick={() => setGeneration(g)} className={`min-h-[52px] border text-base font-semibold ${generation === g ? 'border-clay bg-clay text-white' : 'border-rule bg-khadi text-ink'}`}>{t(lang, g)}</button>
             ))}
           </div>
         </Field>
         <Field label={t(lang, 'photo')}>
           <div className="flex items-center gap-3">
             <input type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setPhoto(await fileToDataUrl(f)); }} className="text-base" />
-            {photo && <img src={photo} alt="Attached" className="h-16 w-16 rounded-xl object-cover" />}
+            {photo && <img src={photo} alt="Attached" className="h-16 w-16 border border-rule object-cover" />}
           </div>
         </Field>
         <label className="flex min-h-[52px] items-center gap-3 text-lg">
-          <input type="checkbox" checked={capsule} onChange={(e) => setCapsule(e.target.checked)} className="h-6 w-6 accent-sindoor" /> ⏳ {t(lang, 'capsule')}
+          <input type="checkbox" checked={capsule} onChange={(e) => setCapsule(e.target.checked)} className="h-6 w-6 accent-[#16263B]" /> {t(lang, 'capsule')}
         </label>
         {capsule && (
           <Field label={t(lang, 'unlockOn')}>
             <input type="date" value={unlock} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setUnlock(e.target.value)} className="input" />
           </Field>
         )}
-        <label className="flex items-start gap-3 rounded-2xl bg-moss/10 p-4 text-lg font-semibold">
+        <label className="flex items-start gap-3 border border-leaf bg-leaf/10 p-4 text-lg font-semibold">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 h-7 w-7 shrink-0 accent-moss" />
           ✅ {t(lang, 'consent')}
         </label>
-        <button onClick={save} className="min-h-[64px] w-full rounded-2xl bg-sindoor text-xl font-bold text-parchment shadow-card active:scale-[0.99]">{t(lang, 'save')}</button>
+        <button onClick={save} className="min-h-[64px] w-full bg-clay text-xl font-bold text-white active:scale-[0.99]">{t(lang, 'save')}</button>
       </section>
     </div>
   );

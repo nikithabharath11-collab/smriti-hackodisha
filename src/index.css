@@ -5,20 +5,29 @@
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
   body {
-    @apply bg-parchment font-sans text-ink antialiased;
+    @apply bg-khadi font-sans text-ink antialiased;
     font-size: 18px;
-    background-image: radial-gradient(circle at 10% 0%, rgba(217,130,43,0.10), transparent 40%), radial-gradient(circle at 100% 30%, rgba(184,74,39,0.08), transparent 45%);
+    background-image:
+      radial-gradient(rgba(22, 38, 59, 0.045) 0.65px, transparent 0.65px),
+      radial-gradient(rgba(184, 134, 45, 0.05) 0.65px, transparent 0.65px);
+    background-size: 6px 6px, 10px 10px;
+    background-position: 0 0, 3px 4px;
   }
   button { -webkit-tap-highlight-color: transparent; }
-  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #D9822B; outline-offset: 2px; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid #16263B;
+    outline-offset: 2px;
+  }
 }
 @layer components {
-  .input { @apply min-h-[52px] w-full rounded-xl border border-ink/20 bg-parchment px-3 py-2 text-lg text-ink; }
+  .input { @apply min-h-[52px] w-full border border-rule bg-paper px-3 py-2 text-lg text-ink; }
+  .card { @apply border border-rule bg-paper; }
+  .kicker { @apply font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-ink/70; }
 }
 
 @media print {
   @page { margin: 14mm; }
-  body { background: #fff !important; font-size: 13pt; }
+  body { background: #fff !important; font-size: 13pt; background-image: none !important; }
   .no-print, nav, header.sticky { display: none !important; }
   .memoir { box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; max-width: none !important; }
   .memoir-cover { page-break-after: always; padding-top: 30vh; }

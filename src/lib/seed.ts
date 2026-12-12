@@ -1,6 +1,6 @@
 import type { Memory } from './types';
 
-export const SEED_VERSION = 1;
+export const SEED_VERSION = 2;
 
 /** Sample family memories for the demo. Clearly flagged `sample: true` and labeled in the UI. */
 export const SAMPLE_MEMORIES: Memory[] = [
@@ -98,5 +98,24 @@ export const SAMPLE_MEMORIES: Memory[] = [
     sample: true,
     hasAudio: false,
     scenes: ['moon', 'village', 'moon'],
+  },
+  {
+    id: 'sample-ho-mage',
+    title: 'Ho harvest song — Language Keeper',
+    speaker: 'Ho Elder (Sample)',
+    relation: 'Village elder',
+    generation: 'grandparents',
+    language: 'ho',
+    place: 'Mayurbhanj, Odisha',
+    transcript:
+      '(Sample card — a Ho song for Mage Parab belongs here, in the elder\'s own voice. Ho is a Munda language of northern Odisha. Singbonga and the harvest live in that voice.)',
+    translation:
+      'At Mage, the Ho harvest festival, songs thank Singbonga and the fields. The words and the tune live with elders in Mayurbhanj and Keonjhar. Record your family\'s Ho song here so the language is not left only in archives.',
+    tags: ['ho', 'mage', 'singbonga', 'harvest', 'endangered language', 'mayurbhanj', 'language keeper', 'song'],
+    createdAt: '2026-10-28T11:00:00.000Z',
+    consent: true,
+    sample: true,
+    hasAudio: false,
+    scenes: ['village', 'moon', 'village'],
   },
 ];

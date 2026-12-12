@@ -7,9 +7,11 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
+    "@netlify/blobs": "^8.2.0",
     "idb-keyval": "^6.2.1",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",

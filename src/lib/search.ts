@@ -1,6 +1,6 @@
 import type { Memory, Settings } from './types';
 import { langLabel } from './i18n';
-import { embed } from './ai';
+import { canTryText, embed } from './ai';
 import { isLocked, sentences } from './util';
 
 /** Cross-language synonym bridges so "monsoon" also finds ବର୍ଷା / बारिश / ಮಳೆ, etc. */
@@ -17,7 +17,8 @@ const SYNONYMS: string[][] = [
   ['bengaluru', 'bangalore', 'basavanagudi', 'ಬೆಂಗಳೂರು'],
   ['cuttack', 'odisha', 'orissa', 'କଟକ'],
   ['mother', 'amma', 'maa', 'ମା', 'माँ', 'ಅಮ್ಮ'],
-  ['lullaby', 'song', 'sleep', 'baby', 'kui', 'kandha'],
+  ['lullaby', 'song', 'sleep', 'baby', 'kui', 'kandha', 'kandhamal', 'penu', 'darni'],
+  ['ho', 'mage', 'singbonga', 'harvest', 'mayurbhanj'],
   ['advice', 'lesson', 'learn', 'learned', 'remember', 'सीखा', 'ଶିଖ'],
   ['grandmother', 'dadi', 'ajji', 'nani', 'grandma', 'ଜେଜେମା', 'दादी', 'ಅಜ್ಜಿ'],
   ['grandfather', 'nanaji', 'dada', 'ajja', 'grandpa', 'नानाजी', 'ಅಜ್ಜ'],
@@ -72,18 +73,25 @@ export async function askGrandma(query: string, memories: Memory[], s: Settings,
   let mode: 'semantic' | 'keyword' = 'keyword';
   let note: string | undefined;
   let sem = new Map<string, number>();
-  if (s.geminiKey) {
+  if (canTryText(s)) {
     try {
       const qv = await embed(query, s);
+      let via = qv.via;
       let changed = false;
       for (const m of open) {
-        if (!m.embedding?.length) { m.embedding = await embed(memoryText(m), s); changed = true; }
-        sem.set(m.id, cosine(qv, m.embedding));
+        if (!m.embedding?.length) {
+          const embedded = await embed(memoryText(m), s);
+          m.embedding = embedded.values;
+          via = embedded.via;
+          changed = true;
+        }
+        sem.set(m.id, cosine(qv.values, m.embedding));
       }
       if (changed) onEmbedded?.(memories);
       mode = 'semantic';
+      if (via === 'prune') note = 'Embeddings routed through Prune.';
     } catch (e) {
-      note = `Gemini embeddings unavailable (${(e as Error).message}) — used on-device search.`;
+      note = `Embeddings unavailable (${(e as Error).message}) — used on-device search.`;
       sem = new Map();
     }
   }

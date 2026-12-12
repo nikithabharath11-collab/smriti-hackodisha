@@ -30,11 +30,33 @@ export interface Memory {
   embedding?: number[];
   /** Scene illustration keys for the storybook (sample data). */
   scenes?: string[];
+  /**
+   * Ephemeral audio for a memory opened from a share link.
+   * Never written to the vault; the recording is saved as a blob when the family keeps it.
+   */
+  audioDataUrl?: string;
 }
+
+/** A dialect or tribal word a family chose to keep beside a memory. */
+export interface GlossaryEntry {
+  id: string;
+  word: string;
+  phonetic: string;
+  meaning: string;
+  language: MemoryLang;
+  memoryId?: string;
+  speaker?: string;
+}
+
+export type ProviderMode = 'proxy' | 'prune' | 'direct';
 
 export interface Settings {
   sarvamKey: string;
   geminiKey: string;
   geminiModel: string;
   familyName: string;
+  /** How Gemini and Sarvam are reached. Defaults to the zero-setup server proxy. */
+  provider: ProviderMode;
+  /** Personal Prune key, used only in the browser when provider is `prune`. */
+  pruneKey: string;
 }
